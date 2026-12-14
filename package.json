@@ -1,0 +1,36 @@
+{
+  "name": "location-switcher",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "repository": "github:FrostBy/LocationSwitcher",
+  "description": "Assign location, language, time zone and optional proxy profiles to websites and domain zones.",
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "dev": "wxt",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "build": "wxt build",
+    "build:dev": "wxt build --mode development",
+    "zip": "wxt zip -b chrome --mv3",
+    "postinstall": "wxt prepare"
+  },
+  "dependencies": {
+    "@photostructure/tz-lookup": "^11.8.0",
+    "cldr-core": "^49.0.0",
+    "cldr-dates-full": "^49.0.0",
+    "lucide-preact": "^1.91.0",
+    "maplibre-gl": "^6.22.0",
+    "preact": "11.3.0",
+    "tldts": "^7.6.8"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "2.10.6",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "26.6.12",
+    "playwright": "^1.66.0",
+    "typescript": "7.0.2",
+    "wxt": "0.21.5"
+  }
+}

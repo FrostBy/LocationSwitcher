@@ -1,0 +1,5 @@
+{
+  "extensionName": { "message": "Location Switcher" },
+  "extensionDescription": { "message": "Assign location, language, time zone and optional proxy profiles to websites and domain zones." },
+  "extensionActionTitle": { "message": "Location Switcher - Site profile" }
+}

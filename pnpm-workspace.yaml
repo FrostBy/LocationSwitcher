@@ -1,0 +1,5 @@
+permissions:
+  '@parcel/watcher@2.6.0':
+    build: true
+  esbuild@0.28.2:
+    build: true

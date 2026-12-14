@@ -1,0 +1,11 @@
+/node_modules/
+/.wxt/
+/.output/
+/.serena/
+/.codex/
+/AGENTS.md
+/openspec/
+.env
+.env.*
+*.log
+*.zip

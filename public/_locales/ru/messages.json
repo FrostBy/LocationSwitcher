@@ -1,0 +1,5 @@
+{
+  "extensionName": { "message": "Location Switcher" },
+  "extensionDescription": { "message": "Выбирайте местоположение, язык, часовой пояс и прокси для отдельных сайтов и доменных зон." },
+  "extensionActionTitle": { "message": "Location Switcher - Профиль сайта" }
+}

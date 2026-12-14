@@ -1,0 +1,21 @@
+.level-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 7px;
+  border: 2px solid #ff7d85;
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+
+.level-legend span + span::before { border-color: #69afff; }
+.level-legend strong { white-space: nowrap; }
+.level-toggle { justify-self: start; }

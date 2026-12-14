@@ -1,0 +1,30 @@
+body { width: 366px; padding: 0 18px; }
+#app { display: grid; gap: 14px; }
+#app > * { min-width: 0; overflow-wrap: anywhere; }
+#app > :last-child:not(details) { margin-bottom: 16px; }
+#app header { padding: 10px 0; border-bottom: 1px solid var(--edge); }
+#app .row { justify-content: space-between; }
+#app h1 { font-size: 19px; color: var(--text); display: flex; gap: 8px; align-items: center; min-width: 0; }
+#app h1 svg { color: var(--muted); }
+#app .effective { display: grid; gap: 5px; }
+.site-reason { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; }
+.site-reason strong { font-size: 14px; color: var(--muted); }
+.site-reason .active { color: var(--accent); }
+.power {
+  appearance: none; flex: none; cursor: pointer; margin: 0; padding: 3px;
+  width: 42px; height: 24px; border: 0; border-radius: 20px; background: #53636e;
+}
+.power::before { content: ''; display: block; width: 18px; height: 18px; border-radius: 50%; background: white; }
+.power:checked { background: var(--accent); }
+.power:checked::before { background: #10362d; transform: translateX(18px); }
+.inherit { justify-self: start; font-size: 13px; padding: 2px 0; color: var(--accent); }
+#app select { width: 100%; margin-top: 5px; color: var(--text); font-size: 15px; }
+#app > label { color: var(--muted); font-size: 14px; }
+.notice { color: #ffd297; display: flex; align-items: center; gap: 10px; font-size: 14px; }
+details { border-top: 1px solid var(--edge); padding: 12px 0 15px; font-size: 14px; }
+summary { cursor: pointer; font-weight: 600; }
+summary::marker { color: var(--accent); }
+details h2 { font-size: 13px; font-weight: 600; margin-top: 12px; }
+dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 10px; margin: 8px 0 0; }
+dt { color: var(--muted); }
+dd { margin: 0; text-align: right; overflow-wrap: anywhere; }

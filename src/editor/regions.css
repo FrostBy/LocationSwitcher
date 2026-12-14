@@ -1,0 +1,42 @@
+.region-select { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; min-width: 0; }
+.region-combo { position: relative; min-width: 0; }
+.region-combo input { padding-right: 32px; }
+.region-combo > svg { position: absolute; right: 12px; top: 12px; pointer-events: none; }
+.region-choices {
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: 5;
+  width: 100%;
+  max-height: 230px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px #0006;
+  padding: 5px;
+}
+.region-choices [role=option] { padding: 6px 9px; cursor: pointer; border-radius: 5px; overflow-wrap: anywhere; }
+.region-choices [role=option]:hover, .region-choices [aria-selected=true] { background: #304941; }
+.region-choices small { display: block; }
+.region-value {
+  padding: 5px 9px;
+  justify-content: space-between;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: var(--panel);
+  color: var(--accent);
+}
+.region-value svg { flex-shrink: 0; }
+.region-suggestion {
+  justify-self: start;
+  padding: 2px 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: none;
+  border: none;
+  color: var(--accent);
+}
+.region-suggestion:hover { background: none; text-decoration: underline; }
