@@ -15,7 +15,7 @@ function assertParity(c, hosts) {
     };
     const scripts = scopes.filter(t => t.matches.some(matches) && !t.excludeMatches.some(matches));
     const regional = profile.languages?.length || profile.locale || profile.timeZone;
-    assert.deepEqual(scripts.map(t => t.profile.id), covered && regional ? [profile.id] : [], host);
+    assert.deepEqual(scripts.map(t => t.profile.id), covered && (regional || profile.kind !== 'real') ? [profile.id] : [], host);
     for (const scheme of ['http', 'https']) {
       const url = scheme + '://' + host + ':1234/path?next=https://google.com/';
       const headers = rules.filter(({ condition }) =>
@@ -26,9 +26,10 @@ function assertParity(c, hosts) {
   }
 }
 
-test('no regional settings means no scripts or headers, including when assignments exist', () => {
+test('location-only assignments require scripts but no language headers', () => {
   const c = assign(initialConfig(), ['google.com', '*.com'], 'low');
-  assert.deepEqual(targets(c), []);
+  assert.deepEqual(targets(initialConfig()), []);
+  assertParity(c, ['google.com', 'music.google.com', 'other.test']);
   assert.deepEqual(languageRules(c), []);
   c.profiles[0].locale = 'de-DE';
   assert.deepEqual(languageRules(c), []);

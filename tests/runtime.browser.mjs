@@ -22,6 +22,7 @@ test(restart ? 'single install and 20 cold restarts' : 'production profiles, fir
         Temporal.Now.zonedDateTimeISO('UTC').timeZoneId];
       window.locate = () => new Promise((ok, fail) => navigator.geolocation.getCurrentPosition(
         p => ok([p.coords.latitude, p.coords.longitude]), e => fail(new Error(e.message))));
+      if (location.hostname === 'one.localhost') window.earlyPosition = window.locate();
     </script></head><body></body>`);
   });
   let context;
@@ -100,6 +101,7 @@ test(restart ? 'single install and 20 cold restarts' : 'production profiles, fir
     page.setDefaultTimeout(5000);
     await page.goto(url('one'));
     assert.deepEqual(await page.evaluate(() => window.first), berlin);
+    assert.deepEqual(await page.evaluate(() => window.earlyPosition), [1, 2]);
     assert.deepEqual(await page.evaluate(() => window.locate()), [1, 2]);
     assert.equal(await page.evaluate(async () =>
       (await navigator.permissions.query({ name: 'geolocation' })).state), 'prompt');

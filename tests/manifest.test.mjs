@@ -29,11 +29,8 @@ test('production bundles both pages and only the reviewed MV3 permissions', asyn
   assert.deepEqual(manifest.optional_permissions.sort(), ['webRequest', 'webRequestAuthProvider']);
   assert.deepEqual(manifest.host_permissions, ['http://*/*', 'https://*/*']);
   assert.deepEqual(manifest.optional_host_permissions ?? [], []);
-  assert.deepEqual(manifest.content_scripts.map(s => s.world ?? 'ISOLATED').sort(), ['ISOLATED', 'MAIN']);
-  for (const script of manifest.content_scripts) {
-    assert.equal(script.run_at, 'document_start');
-    assert.equal(script.all_frames, true);
-    assert.equal(script.match_origin_as_fallback, true);
-    assert.deepEqual(script.matches, manifest.host_permissions);
-  }
+  assert.deepEqual(manifest.content_scripts, [{
+    matches: manifest.host_permissions, run_at: 'document_start', js: ['content-scripts/revision.js'],
+  }]);
+  for (const file of ['location.js', 'bridge.js']) assert.ok((await readFile(new URL(file, root))).length);
 });

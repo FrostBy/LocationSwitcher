@@ -47,7 +47,7 @@ export function targets(c: Config): Target[] {
 
   function add(sample: string, match: string, excludeMatches: string[], excludedRequestDomains: string[], pattern: string) {
     const { covered, profile } = resolve(c, sample);
-    if (!covered || !(profile.languages?.length || profile.locale || profile.timeZone)) return;
+    if (!covered || (profile.kind === 'real' && !hasRegion(profile))) return;
     result.push({
       profile, matches: [match], excludeMatches,
       condition: {
@@ -58,6 +58,10 @@ export function targets(c: Config): Target[] {
       },
     });
   }
+}
+
+export function hasRegion(profile: Profile) {
+  return !!(profile.languages?.length || profile.locale || profile.timeZone);
 }
 
 export function languageRules(c: Config): chrome.declarativeNetRequest.Rule[] {

@@ -31,7 +31,10 @@ function locate(page, watch, options) {
 test('geolocation options and serialization match Chromium without exposing protected values', { timeout: 45000 }, async t => {
   const server = createServer((_, res) => {
     res.setHeader('content-type', 'text/html');
-    res.end('<!doctype html>');
+    res.end(`<!doctype html><script>
+      window.methods = ['getCurrentPosition', 'watchPosition', 'clearWatch']
+        .map(name => Function.prototype.toString.call(Geolocation.prototype[name]));
+    </script>`);
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -44,8 +47,10 @@ test('geolocation options and serialization match Chromium without exposing prot
   const control = await launch([]);
   const native = control.pages()[0];
   const baselines = [];
+  let nativeMethods;
   try {
     await native.goto(url('real'));
+    nativeMethods = await native.evaluate(() => window.methods);
     for (const watch of [false, true]) {
       const sample = await locate(native, watch, options);
       assert.equal(sample.error, undefined);
@@ -64,6 +69,7 @@ test('geolocation options and serialization match Chromium without exposing prot
   await settings.evaluate(async point => {
     const { value: config } = await chrome.runtime.sendMessage({ action: 'load' });
     config.profiles.push({ ...point, id: 'point', kind: 'fixed', name: 'Point' });
+    config.profiles.find(p => p.kind === 'real').timeZone = 'Asia/Tokyo';
     config.rules = {
       'fixed.localhost': { enabled: true, profileId: 'point' },
       'bypass.localhost': { enabled: true, profileId: 'point' },
@@ -81,6 +87,10 @@ test('geolocation options and serialization match Chromium without exposing prot
   const page = await context.newPage();
   for (const host of ['real', 'bypass', 'fixed', 'noise']) {
     await page.goto(url(host));
+    const methods = await page.evaluate(() => window.methods);
+    if (host === 'real' || host === 'bypass') assert.deepEqual(methods, nativeMethods, host);
+    else assert.notDeepEqual(methods, nativeMethods, host);
+    if (host === 'real') assert.equal(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone), 'Asia/Tokyo');
     for (const watch of [false, true]) {
       const baseline = baselines[Number(watch)];
       const sample = await locate(page, watch, options);
@@ -103,6 +113,15 @@ test('geolocation options and serialization match Chromium without exposing prot
     }
   }
   await page.goto(url('fixed'));
+  const child = page.waitForEvent('framenavigated', frame => frame.url().startsWith(url('bypass')));
+  await page.evaluate(src => {
+    const frame = document.createElement('iframe');
+    frame.src = src;
+    document.body.append(frame);
+  }, url('bypass'));
+  const bypass = await child;
+  await bypass.waitForLoadState();
+  assert.deepEqual(await bypass.evaluate(() => window.methods), nativeMethods);
   const sent = await page.evaluate(() => {
     const calls = [];
     window.addEventListener('location-switcher:query', e => {
@@ -123,7 +142,8 @@ test('geolocation options and serialization match Chromium without exposing prot
   await page.goto(url('noise'));
   for (const watch of [false, true]) assert.deepEqual(await locate(page, watch, options), { error: 1 });
 
-  await page.goto(url('real'));
+  await context.grantPermissions(['geolocation'], { origin: url('noise') });
+  await page.goto(url('noise'));
   await page.evaluate(() => {
     window.updates = [];
     window.handle = navigator.geolocation.watchPosition(
@@ -131,7 +151,8 @@ test('geolocation options and serialization match Chromium without exposing prot
       e => window.updates.push('error ' + e.code));
   });
   await page.waitForFunction(() => window.updates.length > 0);
-  assert.deepEqual(await page.evaluate(() => window.updates), [simulated.latitude]);
+  assert.equal(await page.evaluate(() => typeof window.updates[0]), 'number');
+  assert.notEqual(await page.evaluate(() => window.updates[0]), simulated.latitude);
   await settings.evaluate(() => chrome.storage.local.remove('config'));
   await context.setGeolocation({ ...simulated, latitude: 56 });
   await page.waitForFunction(() => window.updates.length > 1);

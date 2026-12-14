@@ -125,8 +125,8 @@ function Settings() {
         'В режиме «Везде, кроме» отмеченный сайт использует выбранный профиль или работает без подмены. Снимите галочку, чтобы вернуть общий профиль. В режиме «Только на отмеченных сайтах» снятая галочка отключает подмену.')}</p>
       <p>{t('Each mode has its own list. Removing an entry restores list inheritance and keeps its shared assignment. To remove an assignment, open the profile’s sites.',
         'У каждого режима свой список. Удаление из списка возвращает наследование и сохраняет назначение. Снять назначение можно в списке сайтов профиля.')}</p>
-      <p>{t('Reload open pages after changes. Third-party requests follow their own destination rules. Location changes alone leave your public IP unchanged.',
-        'После внесения изменений обновите открытые страницы. Для сторонних запросов действуют правила сайта назначения. Смена координат сама по себе не меняет ваш внешний IP-адрес.')}
+      <p>{t('Reload open pages after changes. Until then, pages opened without protection can still access your real location with browser permission. Third-party requests follow their own destination rules. Location changes alone leave your public IP unchanged.',
+        'После изменений обновите открытые страницы. До этого сайты, открытые без защиты, по-прежнему могут получать реальные координаты с разрешения браузера. Для сторонних запросов действуют правила сайта назначения. Смена координат сама по себе не меняет ваш внешний IP-адрес.')}
       </p>
       <p>{workerNotice()}</p>
       <p>{t('Inspired by ', 'Вдохновлено проектами ')}

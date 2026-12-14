@@ -1,6 +1,6 @@
 import type { Config } from '../src/model';
 import { initialConfig, resolve, upgradeExceptions, validateConfig } from '../src/rules';
-import { targets, languageRules } from '../src/targets';
+import { hasRegion, targets, languageRules } from '../src/targets';
 import { presetScripts, regionChanged } from '../src/presets';
 import { cachedPosition, resetCache } from '../src/noise';
 import { applyProxy, proxyStatus, registerProxy } from '../src/proxy';
@@ -24,13 +24,25 @@ async function readConfig(): Promise<Config> {
   return config;
 }
 
-async function register(config: Config) {
-  const scripts: chrome.scripting.RegisteredContentScript[] = targets(config).map(
-    ({ profile, matches, excludeMatches }, i) => ({
-      id: 'regional-' + i, matches, excludeMatches, js: presetScripts(profile),
-      world: 'MAIN', runAt: 'document_start', persistAcrossSessions: true,
-      allFrames: true, matchOriginAsFallback: true,
-    }));
+async function register(config: Config | null) {
+  const scripts: chrome.scripting.RegisteredContentScript[] = [];
+  // Missing saved settings must block reads until explicit recovery.
+  const scopes = config ? targets(config) : [{ matches: ['*://*/*'], excludeMatches: [], profile: null }];
+  for (const [i, { profile, matches, excludeMatches }] of scopes.entries()) {
+    const scope = {
+      matches, excludeMatches, runAt: 'document_start' as const,
+      persistAcrossSessions: true, allFrames: true, matchOriginAsFallback: true,
+    };
+    if (profile?.kind !== 'real') {
+      scripts.push(
+        { ...scope, id: 'bridge-' + i, js: ['bridge.js'], world: 'ISOLATED' },
+        { ...scope, id: 'location-' + i, js: ['location.js'], world: 'MAIN' },
+      );
+    }
+    if (profile && hasRegion(profile)) {
+      scripts.push({ ...scope, id: 'regional-' + i, js: presetScripts(profile), world: 'MAIN' });
+    }
+  }
   const current = await chrome.scripting.getRegisteredContentScripts();
   const prior = new Map(current.map(s => [s.id, s]));
   const add = scripts.filter(s => !prior.has(s.id));
@@ -104,11 +116,19 @@ export default defineBackground(() => {
   // Chrome rules can outlive a worker interrupted between applying rules and committing storage.
   void enqueue(async () => {
     const { config } = await chrome.storage.local.get<{ config?: Config }>('config');
-    if (!validConfig(config)) return;
+    if (!validConfig(config)) {
+      if (config !== undefined || (await chrome.storage.local.getKeys()).includes('proxyVault')) await register(null);
+      return;
+    }
     const results = await Promise.allSettled([headers(config), register(config)]);
     registrationError = results.some(result => result.status === 'rejected');
   }).catch(() => { registrationError = true; });
   chrome.runtime.onStartup.addListener(() => { void writes; });
+  chrome.storage.local.onChanged.addListener(changes => {
+    if (changes.config && !validConfig(changes.config.newValue as Config | undefined)) {
+      void enqueue(() => register(null)).catch(() => { registrationError = true; });
+    }
+  });
   chrome.runtime.onInstalled.addListener(({ reason }) => {
     if (reason !== 'install') return;
     void enqueue(async () => {

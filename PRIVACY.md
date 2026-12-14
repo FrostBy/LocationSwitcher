@@ -1,12 +1,12 @@
 # Location Switcher privacy and permissions
 
-Version 0.1.2
+Version 0.1.3
 
 Location Switcher has no account system, analytics endpoint or hosted sync service. Your profiles and site rules stay in your Chrome profile. Websites, map services and a proxy you configure can receive information as described below.
 
 ## What websites can see
 
-- **Real** is the initial default. Real and bypassed sites use Chrome's location permissions. A site with an existing grant can receive your device location without another prompt.
+- **Real** is the initial default. Real and bypassed pages keep Chrome's native geolocation methods. A site with an existing grant can receive your device location without another prompt. Reload these pages after enabling protection. Until then, they retain native access.
 - **Fixed** gives a matching site the coordinates you saved, without requesting your device position or asking for site location permission. Choose a point you are comfortable sharing.
 - **Low, Medium and High** require site permission. The extension processes the device coordinates locally and returns a randomly displaced point. The radius controls the strength of the displacement. It does not guarantee a minimum or maximum distance from your location.
 
@@ -32,7 +32,7 @@ Session storage holds proxy error details and, when reuse is enabled, approximat
 | --- | --- |
 | `storage` | Keep settings, encrypted credentials and session data locally. |
 | `http://*/*`, `https://*/*` | Apply rules to supported sites and frames from the start of page loading. |
-| `scripting` | Register regional overrides and read the current page's regional settings on demand. |
+| `scripting` | Register location and regional overrides for matching pages and read the current page's regional settings on demand. |
 | `declarativeNetRequestWithHostAccess` | Set the `Accept-Language` request header for matching destinations. |
 | `geolocation` | Show your device location in an editor preview on request. |
 | `proxy` | Manage Chrome's proxy settings when routes are active. |
