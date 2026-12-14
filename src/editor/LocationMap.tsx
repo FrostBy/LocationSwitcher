@@ -8,6 +8,23 @@ import { accuracyRadius, destination } from '../noise';
 
 setWorkerUrl(workerUrl);
 
+const roadShields = new Set(['highway-shield-non-us', 'highway-shield-us-interstate', 'road_shield_us']);
+
+function installMissingMarker(map: Map) {
+  const canvas = new OffscreenCanvas(24, 24);
+  const ctx = canvas.getContext('2d')!;
+  ctx.arc(12, 12, 8, 0, 2 * Math.PI);
+  ctx.fillStyle = '#465d72';
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  const marker = ctx.getImageData(0, 0, 24, 24);
+  map.setMissingStyleImageResolver(id => {
+    if (!map.hasImage(id)) map.addImage(id, marker, { pixelRatio: 2 });
+  });
+}
+
 function addHouseNumbers(map: Map) {
   const style = map.getStyle();
   if (!style.sources.openmaptiles) return;
@@ -85,6 +102,20 @@ export default function LocationMap({ point, address, radius, onPick }: {
       map = new Map({
         container: container.current!,
         style: 'https://tiles.openfreemap.org/styles/liberty',
+        transformStyle: (_, style) => {
+          for (const layer of style.layers) {
+            if (layer.type !== 'symbol' || !roadShields.has(layer.id)) continue;
+            const filter = layer.filter;
+            if (!Array.isArray(filter) || filter[0] !== 'all') continue;
+            // Liberty compares ref_length with a number even on roads without a reference.
+            const comparison = filter[1];
+            if (Array.isArray(comparison) && comparison[0] === '<=' && Array.isArray(comparison[1]) &&
+                comparison[1][0] === 'get' && comparison[1][1] === 'ref_length') {
+              filter.splice(1, 0, ['==', ['typeof', ['get', 'ref_length']], 'number']);
+            }
+          }
+          return style;
+        },
         locale: {
           'Map.Title': t('Map', 'Карта'),
           'Marker.Title': t('Map marker', 'Метка на карте'),
@@ -97,6 +128,7 @@ export default function LocationMap({ point, address, radius, onPick }: {
         zoom: radius !== undefined ? 12 : validPoint(point) ? 18 : 1,
         attributionControl: { compact: false },
       });
+      installMissingMarker(map);
       map.on('error', () => setFailed(true));
       map.once('load', event => {
         if (view.current) view.current.ready = true;
