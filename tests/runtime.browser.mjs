@@ -59,12 +59,16 @@ test(restart ? 'single install and 20 cold restarts' : 'production profiles, fir
   );
   for (const [key, profileId] of [['one.localhost', 'a'], ['*.one.localhost', 'b'], ['noise.localhost', 'medium']]) {
     config.rules[key] = { enabled: true, profileId };
+    config.lists.except[key] = { enabled: true };
   }
   const saved = await call('save', config);
   const excessive = structuredClone(saved);
   const limit = await worker.evaluate(() => chrome.declarativeNetRequest.MAX_NUMBER_OF_REGEX_RULES);
   assert.ok(limit > 0);
-  for (let i = 0; i <= limit; i++) excessive.rules['limit' + i + '.test'] = { profileId: 'a', enabled: true };
+  for (let i = 0; i <= limit; i++) {
+    excessive.rules['limit' + i + '.test'] = { profileId: 'a', enabled: true };
+    excessive.lists.except['limit' + i + '.test'] = { enabled: true };
+  }
   await assert.rejects(call('save', excessive), /regex|rules.*limit|exceed/i);
   assert.deepEqual(await call('load'), saved);
   await assert.rejects(call('save', config), /changed elsewhere/);
@@ -148,7 +152,7 @@ test(restart ? 'single install and 20 cold restarts' : 'production profiles, fir
     assert.notDeepEqual(points[0], [12, 34]);
     await call('resetCache');
     assert.notDeepEqual(await peer.evaluate(() => window.locate()), points[0]);
-    const bypass = await call('save', { ...saved, lists: { only: {}, except: { 'one.localhost': true } } });
+    const bypass = await call('save', { ...saved, lists: { only: {}, except: { 'one.localhost': { enabled: true, native: true } } } });
     await page.reload();
     assert.deepEqual(await page.evaluate(() => window.locate()), [12, 34]);
     assert.notEqual(await page.evaluate(() => window.first[3]), berlin[3]);

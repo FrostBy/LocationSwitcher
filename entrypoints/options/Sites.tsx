@@ -59,7 +59,7 @@ function AddSites({ config, save, profileId, parent, close }: Props & { parent: 
         } catch { invalid.push(raw); }
       }
       if (invalid.length || !keys.size) throw new Error('Invalid site keys: ' + invalid.join(', '));
-      if (!id) await save(changeList(config, [...keys], true));
+      if (!id) await save(changeList(config, [...keys], true, config.mode === 'except'));
       else if (!await setAssignment(config, save, [...keys], id)) return;
       dialog.current?.close('saved');
     } catch (reason) {
@@ -90,7 +90,7 @@ function AddSites({ config, save, profileId, parent, close }: Props & { parent: 
       </label>
       {!profileId && <label>{t('Action', 'Действие')}
         <select aria-label={t('Assign profile', 'Назначить профиль')} value={id} onChange={e => setId(e.currentTarget.value)}>
-          <option value="">{config.mode === 'except' ? t('Exclude site', 'Исключить сайт') : t('Include site', 'Включить сайт')}</option>
+          <option value="">{config.mode === 'except' ? t('No overrides', 'Без подмены') : t('Include site', 'Включить сайт')}</option>
           <ProfileOptions config={config} />
         </select>
       </label>}
@@ -176,7 +176,9 @@ function SiteRow({ pattern, parent, enter, ...props }: Props & {
   const wild = pattern.startsWith('*.');
   const scope = wild ? pattern.slice(2) === parent ? t('All subdomains', 'Все поддомены') : t('Wildcard', 'Маска')
     : child ? t('Subdomain', 'Поддомен') : t('Domain', 'Домен');
-  const disabled = config.lists[config.mode][pattern] === false;
+  const exception = config.mode === 'except' && !props.profileId;
+  const disabled = config.mode === 'except' ? config.lists.except[pattern]?.enabled === false : config.lists.only[pattern] === false;
+  const selection = exception && config.lists.except[pattern]?.native ? '' : rule?.profileId ?? '';
   return <div class={'rule site-line' + (child ? ' child' : '')}>
     <CoverageToggle {...{ config, save, run, pattern }} />
     <div class="site-name">
@@ -184,12 +186,13 @@ function SiteRow({ pattern, parent, enter, ...props }: Props & {
         : <strong class={disabled ? 'muted' : ''}>{pattern}</strong>}
       <small>{scope}{rule && !rule.enabled && t(' · Assignment paused', ' · Профиль приостановлен')}</small>
     </div>
-    <select aria-label={t('Profile for ', 'Профиль для ') + pattern} value={rule?.profileId ?? ''} onChange={e => {
+    <select aria-label={t('Profile for ', 'Профиль для ') + pattern} value={selection} onChange={e => {
       const id = e.currentTarget.value;
-      e.currentTarget.value = rule?.profileId ?? '';
+      e.currentTarget.value = selection;
+      if (exception && !id) return run(() => save(changeList(config, [pattern], true, true)));
       run(async () => { await setAssignment(config, save, [pattern], id); });
     }}>
-      <option value="">{t('Inherit', 'Наследовать')}</option>
+      <option value="">{exception ? t('No overrides', 'Без подмены') : t('Inherit', 'Наследовать')}</option>
       <ProfileOptions config={config} />
     </select>
     <Actions {...props} pattern={pattern}/>
@@ -236,7 +239,9 @@ export function Sites(props: Props & { back?: () => void }) {
     </header>
     {profileId ? <p class="mode">{t('Sites assigned to this profile', 'Сайты этого профиля')}</p> :
       <div class="mode">
-        <span>{t('Apply profiles', 'Применять профили')}</span>
+        <span>{config.mode === 'except'
+          ? t('Apply profile ', 'Применять профиль ') : t('Apply profiles', 'Применять профили')}
+          {config.mode === 'except' && <strong>«{profileName(config, config.defaultId)}»</strong>}</span>
         <select aria-label={t('Site mode', 'Режим работы')} value={config.mode} onChange={event => {
           const mode = event.currentTarget.value as Config['mode'];
           event.currentTarget.value = config.mode;
@@ -260,7 +265,8 @@ export function Sites(props: Props & { back?: () => void }) {
           {members.includes(domain) ? <CoverageToggle {...{ config, save, run }} pattern={domain} /> : <span/>}
           <button class="group" aria-label={domain} onClick={enter}>
             <strong>{domain}</strong>
-            <span class="badges">{[...new Set(members.map(key => config.rules[key]?.profileId))]
+          <span class="badges">{[...new Set(members.map(key =>
+            config.mode === 'except' && config.lists.except[key]?.native ? undefined : config.rules[key]?.profileId))]
               .map(id => id && <span class="badge" key={id}>{profileName(config, id)}</span>)}</span>
             <ChevronRight size={18} />
           </button>

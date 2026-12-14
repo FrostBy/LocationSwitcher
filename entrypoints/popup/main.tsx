@@ -5,7 +5,7 @@ import { tabStatus } from '../../src/client';
 import { profileLabel, t } from '../../src/i18n';
 import { normalizeKey, resolve } from '../../src/rules';
 import {
-  Brand, changeList, ProfileOptions, setAssignment, useConfig,
+  Brand, changeList, profileName, ProfileOptions, setAssignment, useConfig,
 } from '../options/shared';
 import { SiteDetails } from './SiteDetails';
 import './style.css';
@@ -29,14 +29,19 @@ function Popup() {
   const host = site?.host;
   const rule = config && host ? config.rules[host] : undefined;
   const result = config && host ? resolve(config, host) : undefined;
-  const inherited = config && host && rule?.enabled
+  const except = config?.mode === 'except';
+  const inherited = !except && config && host && rule?.enabled
     ? resolve({ ...config, rules: { ...config.rules, [host]: { ...rule, enabled: false } } }, host)
     : result;
   const source = result?.listKey;
+  const exactException = except && host ? config.lists.except[host] : undefined;
+  // Temporarily disabling an inherited exception must not turn it into native access on resume.
+  const parent = except && host && !rule && !exactException?.native
+    ? resolve(changeList(config, [host]), host) : undefined;
+  const selected = exactException?.native ? '' : parent?.rule ? parent.profile.id : rule?.profileId ?? '';
   const reason = source === host ? t('Site override', 'Правило этого сайта')
     : source ? t('List rule', 'Правило списка') + ' · ' + source
-    : config?.mode === 'only' ? t('Outside the selected list', 'Сайта нет в списке')
-    : t('All sites except exclusions', 'Для всех сайтов, кроме исключений');
+    : t('Outside the selected list', 'Сайта нет в списке');
   return (
     <>
       <header class="row"><Brand />
@@ -54,38 +59,43 @@ function Popup() {
           <section class="effective">
             <div class="row">
               <h1><Globe size={17} />{host}</h1>
-              <input class="power" type="checkbox" checked={result.covered}
-                aria-label={t('Apply profile on this site', 'Применять профиль на этом сайте')}
+              <input class="power" type="checkbox" checked={result.active}
+                aria-label={except ? t('Enable exception', 'Включить исключение') : t('Apply profile on this site', 'Применять профиль на этом сайте')}
                 onChange={event => {
                   const checked = event.currentTarget.checked;
-                  run(() => save(changeList(config, [host], config.mode === 'only' ? checked : !checked)));
+                  run(() => save(changeList(config, [host], checked && parent?.active ? undefined : checked)));
                 }} />
             </div>
             <div class="site-reason">
-              <strong class={result.covered ? 'active' : ''}>
-                {result.covered ? t('On', 'Включено') : t('Off', 'Выключено')}
+              <strong class={result.active ? 'active' : ''}>
+                {except ? result.active ? t('Exception on', 'Исключение включено') : t('Default profile', 'Общий профиль')
+                  : result.covered ? t('On', 'Включено') : t('Off', 'Выключено')}
               </strong>
-              <span>{reason}</span>
+              <span>{except ? result.covered ? profileLabel(result.profile) : t('No overrides', 'Без подмены') : reason}</span>
+              {except && source && source !== host && <span>{source}</span>}
             </div>
             {source === host &&
               <button class="plain inherit" onClick={() => run(() => save(changeList(config, [host])))}>
                 {t('Use list rules', 'Вернуть правила списка')}
               </button>}
           </section>
-          <label>{t('Profile for this host', 'Профиль для этого сайта')}
-            <select aria-label={t('Profile for this host', 'Профиль для этого сайта')} value={rule ? rule.profileId : ''} onChange={event => {
+          <label>{except ? t('When exception is on', 'При включённом исключении') : t('Profile for this host', 'Профиль для этого сайта')}
+            <select aria-label={t('Profile for this host', 'Профиль для этого сайта')} value={selected} onChange={event => {
               const select = event.currentTarget;
               const id = select.value;
-              select.value = rule ? rule.profileId : '';
+              select.value = selected;
+              if (except && !id) return run(() => save(changeList(config, [host], true, true)));
               run(async () => { await setAssignment(config, save, [host], id); });
             }}>
-              <option value="">{profileLabel(inherited.profile)} · {inherited.rule
+              <option value="">{except ? t('No overrides', 'Без подмены') : <>{profileLabel(inherited.profile)} · {inherited.rule
                 ? t('from ', 'из правила ') + inherited.rule
-                : t('default profile', 'общий профиль')}</option>
+                : t('default profile', 'общий профиль')}</>}</option>
               <ProfileOptions config={config} />
             </select>
           </label>
-          {!result.covered && <small>{t('This site uses browser settings. Selecting a profile turns it on.',
+          {except && result.active && <small>{t('Turn off the exception to use ', 'Если выключить исключение, будет действовать профиль ')}
+            {profileName(config, config.defaultId)}</small>}
+          {!except && !result.covered && <small>{t('This site uses browser settings. Selecting a profile turns it on.',
             'Сейчас действуют настройки браузера. Выбор профиля включит его для сайта.')}</small>}
           {rule && !rule.enabled && <button onClick={() => run(async () => {
             await setAssignment(config, save, [host], rule.profileId);

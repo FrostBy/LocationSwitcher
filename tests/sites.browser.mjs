@@ -57,25 +57,27 @@ test('one Sites tree keeps independent lists, shared profiles and exact exceptio
   }
   await button('Sites').click();
   assert.equal(await button('Coverage').count(), 0);
+  assert.match(await page.locator('.mode strong').innerText(), /Real/);
   assert.equal(await field('Site keys').count(), 0);
   await button('Add site').click();
   assert.equal(await field('Assign profile').locator('optgroup').count(), 1);
   await button('Cancel').click();
   const pasted = await add('https://www.anthropic.com/');
-  assert.deepEqual(pasted.lists.except, { 'anthropic.com': true });
+  assert.deepEqual(pasted.lists.except, { 'anthropic.com': { enabled: true, native: true } });
   await search.fill('https://WWW.anthropic.com:8443/path?q=one,two#fragment');
-  await field('Exclude anthropic.com').waitFor();
+  await field('Enable exception anthropic.com').waitFor();
   await page.locator('.lookup').getByText('Bypassed').waitFor();
   await remove('anthropic.com');
   await search.clear();
   const excluded = await add('demo.test', { both: true });
-  assert.deepEqual(excluded.lists.except, { 'demo.test': true, '*.demo.test': true });
-  assert.ok(await field('Exclude demo.test').isChecked());
-  await save(() => field('Exclude demo.test').uncheck());
+  assert.deepEqual(excluded.lists.except, { 'demo.test': { enabled: true, native: true }, '*.demo.test': { enabled: true, native: true } });
+  assert.ok(await field('Enable exception demo.test').isChecked());
+  await save(() => field('Enable exception demo.test').uncheck());
   await button('demo.test').click();
-  assert.ok(await field('Exclude *.demo.test').isChecked());
-  assert.equal(await field('Exclude demo.test').isChecked(), false);
+  assert.ok(await field('Enable exception *.demo.test').isChecked());
+  assert.equal(await field('Enable exception demo.test').isChecked(), false);
   await save(() => field('Profile for demo.test').selectOption('medium'));
+  assert.ok(await field('Enable exception demo.test').isChecked());
   await button('Add subdomain').click();
   await field('Site keys').fill('ignored');
   await page.keyboard.press('Escape');
@@ -87,10 +89,10 @@ test('one Sites tree keeps independent lists, shared profiles and exact exceptio
   await page.getByRole('dialog').getByRole('alert').waitFor();
   await button('Cancel').click();
   const sub = await add('maps https://docs.demo.test:443/page?q=one,two#fragment', { parent: 'demo.test' });
-  assert.equal(sub.lists.except['maps.demo.test'], true);
-  assert.equal(sub.lists.except['docs.demo.test'], true);
+  assert.equal(sub.lists.except['maps.demo.test'].enabled, true);
+  assert.equal(sub.lists.except['docs.demo.test'].enabled, true);
   assert.equal(Object.keys(sub.lists.except).length, 4);
-  await field('Exclude maps.demo.test').waitFor();
+  await field('Enable exception maps.demo.test').waitFor();
   await button('Back').click();
   await save(() => mode.selectOption('only'));
   await page.getByText('This list is empty.').waitFor();
@@ -130,7 +132,7 @@ test('one Sites tree keeps independent lists, shared profiles and exact exceptio
   await search.fill('demo.test');
   const removed = await remove('demo.test');
   assert.equal(Object.hasOwn(removed.lists.only, 'demo.test'), false);
-  assert.equal(removed.lists.except['demo.test'], false);
+  assert.equal(removed.lists.except['demo.test'].enabled, true);
   assert.equal(removed.rules['demo.test'].profileId, 'medium');
   await save(() => mode.selectOption('except'));
   await search.fill('demo.test');
@@ -142,7 +144,7 @@ test('one Sites tree keeps independent lists, shared profiles and exact exceptio
   await button('Sites').click();
   await search.fill('demo.test');
   await page.locator('.rule').waitFor({ state: 'detached' });
-  await page.locator('.lookup strong').filter({ hasText: 'Medium' }).waitFor();
+  await page.locator('.lookup strong').filter({ hasText: 'Real' }).waitFor();
   await button('Profiles').click();
   await button('Sites for Medium').click();
   assert.equal(await field('Profile for demo.test').inputValue(), 'medium');
@@ -153,7 +155,7 @@ test('one Sites tree keeps independent lists, shared profiles and exact exceptio
   await page.locator('nav').getByRole('button', { name: 'Profiles' }).click();
   await button('Sites for High').click();
   const assigned = await add('api.demo.test');
-  assert.equal(assigned.lists.except['api.demo.test'], false);
+  assert.equal(assigned.lists.except['api.demo.test'].enabled, true);
   assert.equal(assigned.rules['api.demo.test'].profileId, 'high');
 
   const site = await context.newPage();
@@ -163,37 +165,106 @@ test('one Sites tree keeps independent lists, shared profiles and exact exceptio
   await site.bringToFront();
   await popup.goto(new URL('/popup.html', worker.url()).href);
   const toggle = popup.getByRole('checkbox');
-  assert.equal(await toggle.isChecked(), false);
-  const exception = await save(() => toggle.check());
-  assert.equal(exception.lists.except['mail.demo.test'], false);
-  assert.equal(exception.lists.except['*.demo.test'], true);
-  await popup.locator('.effective strong').filter({ hasText: 'On' }).waitFor();
+  assert.ok(await toggle.isChecked());
+  const exception = await save(() => toggle.uncheck());
+  assert.equal(exception.lists.except['mail.demo.test'].enabled, false);
+  assert.equal(exception.lists.except['*.demo.test'].enabled, true);
+  await popup.locator('.effective strong').filter({ hasText: 'Default profile' }).waitFor();
   const inheritedList = await save(() => popup.getByRole('button', { name: 'Use list rules' }).click());
   assert.equal(inheritedList.lists.except['mail.demo.test'], undefined);
   await popup.getByRole('button', { name: 'Use list rules' }).waitFor({ state: 'detached' });
-  await popup.locator('.effective strong').filter({ hasText: 'Off' }).waitFor();
+  await popup.locator('.effective strong').filter({ hasText: 'Exception on' }).waitFor();
   const select = popup.getByLabel('Profile for this host');
   assert.equal(await select.inputValue(), '');
-  assert.equal(await toggle.isChecked(), false);
+  assert.equal(await toggle.isChecked(), true);
   const applied = await save(() => select.selectOption('real'));
-  assert.equal(applied.lists.except['mail.demo.test'], false);
+  assert.equal(applied.lists.except['mail.demo.test'].enabled, true);
   assert.equal(applied.rules['mail.demo.test'].profileId, 'real');
   const popupRemoval = await save(() => popup.getByRole('button', { name: 'Use list rules' }).click());
   assert.equal(popupRemoval.lists.except['mail.demo.test'], undefined);
   assert.equal(popupRemoval.rules['mail.demo.test'].profileId, 'real');
-  await popup.locator('.effective strong').filter({ hasText: 'Off' }).waitFor();
+  await popup.locator('.effective strong').filter({ hasText: 'Exception on' }).waitFor();
   const reset = await save(() => select.selectOption(''));
-  assert.deepEqual(reset.lists, popupRemoval.lists);
-  assert.equal(reset.rules['mail.demo.test'], undefined);
+  assert.deepEqual(reset.lists.except['mail.demo.test'], { enabled: true, native: true });
+  assert.equal(reset.rules['mail.demo.test'].profileId, 'real');
   assert.equal(reset.rules['*.demo.test'].profileId, 'medium');
 
   await site.route('https://www.api.demo.test/**', route => route.fulfill({ contentType: 'text/html', body: 'Test' }));
   await site.goto('https://www.api.demo.test/');
   await site.bringToFront();
   await popup.reload();
-  await popup.locator('option:checked').filter({ hasText: 'High · from api.demo.test' }).waitFor({ state: 'attached' });
+  await popup.locator('option:checked').filter({ hasText: 'High' }).waitFor({ state: 'attached' });
+  await popup.locator('.site-reason').getByText('api.demo.test', { exact: true }).waitFor();
   assert.equal(await toggle.isChecked(), true);
+  const paused = await save(() => toggle.uncheck());
+  assert.equal(paused.lists.except['www.api.demo.test'].enabled, false);
+  await popup.locator('.effective strong').filter({ hasText: 'Default profile' }).waitFor();
+  const resumed = await save(() => toggle.check());
+  assert.equal(resumed.lists.except['www.api.demo.test'], undefined);
+  await popup.locator('.site-reason').getByText('High', { exact: true }).waitFor();
   const override = await save(() => select.selectOption('low'));
   assert.equal(override.rules['www.api.demo.test'].profileId, 'low');
   assert.equal(override.rules['api.demo.test'].profileId, 'high');
+});
+
+test('default profile and checked exceptions survive an upgrade and repeated saves', async t => {
+  const extension = resolve('.output/chrome-mv3');
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium', headless: true,
+    args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension],
+  });
+  t.after(() => context.close());
+  context.setDefaultTimeout(5000);
+  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+  const page = await context.newPage();
+  await page.goto(new URL('/options.html', worker.url()).href);
+  await page.evaluate(async () => {
+    const { value: config } = await chrome.runtime.sendMessage({ action: 'load' });
+    config.profiles.push(
+      { kind: 'fixed', id: 'home', name: 'Poland Home', latitude: 1, longitude: 2 },
+      { kind: 'fixed', id: 'berlin', name: 'Berlin', latitude: 3, longitude: 4 },
+    );
+    config.defaultId = 'home';
+    config.rules = {
+      'example.test': { profileId: 'berlin', enabled: true },
+      'bypass.test': { profileId: 'berlin', enabled: true },
+      'other.test': { profileId: 'berlin', enabled: true },
+    };
+    config.lists = { except: { 'example.test': false, 'bypass.test': true }, only: { 'other.test': true } };
+    await chrome.storage.local.set({ config, uiLanguage: 'ru' });
+  });
+  await page.reload();
+  const button = name => page.getByRole('button', { name, exact: true });
+  await button('Сайты').click();
+  await page.locator('.mode strong').filter({ hasText: 'Poland Home' }).waitFor();
+  const search = page.getByRole('searchbox');
+  async function check(host, expected) {
+    await search.fill(host);
+    await page.locator('.lookup strong').filter({ hasText: expected }).waitFor();
+  }
+  await check('other.test', 'Poland Home');
+  await check('bypass.test', 'Настройки браузера');
+  await check('example.test', 'Berlin');
+  const toggle = page.getByRole('checkbox', { name: 'Включить исключение example.test' });
+  assert.ok(await toggle.isChecked());
+  await toggle.uncheck();
+  await check('example.test', 'Poland Home');
+  await page.reload();
+  await button('Сайты').click();
+  await check('example.test', 'Poland Home');
+  assert.equal(await toggle.isChecked(), false);
+  await toggle.check();
+  await check('example.test', 'Berlin');
+  await search.clear();
+  await button('Добавить сайт').click();
+  await page.getByLabel('Домены и маски').fill('video.test');
+  await page.getByLabel('Назначить профиль').selectOption('real');
+  await button('Добавить').click();
+  await page.locator('dialog.site-dialog').waitFor({ state: 'detached' });
+  await check('video.test', 'Реальное местоположение');
+  assert.ok(await page.getByRole('checkbox', { name: 'Включить исключение video.test' }).isChecked());
+  const { config } = await page.evaluate(() => chrome.storage.local.get('config'));
+  assert.deepEqual(config.lists.only, { 'other.test': true });
+  assert.equal(config.rules['bypass.test'].profileId, 'berlin');
+  assert.deepEqual(config.lists.except['bypass.test'], { enabled: true, native: true });
 });

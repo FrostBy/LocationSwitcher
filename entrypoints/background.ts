@@ -1,5 +1,5 @@
 import type { Config } from '../src/model';
-import { initialConfig, resolve, validateConfig } from '../src/rules';
+import { initialConfig, resolve, upgradeExceptions, validateConfig } from '../src/rules';
 import { targets, languageRules } from '../src/targets';
 import { presetScripts, regionChanged } from '../src/presets';
 import { cachedPosition, resetCache } from '../src/noise';
@@ -10,7 +10,7 @@ const unavailable = 'Configuration unavailable.';
 function validConfig(config?: Config): config is Config {
   if (!config) return false;
   try {
-    validateConfig(config);
+    validateConfig(upgradeExceptions(config));
     return true;
   } catch {
     return false;

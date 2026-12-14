@@ -1,5 +1,5 @@
 ﻿import type { Config, ProxyIssue } from '../model.ts';
-import { validateConfig } from '../rules.ts';
+import { upgradeExceptions, validateConfig } from '../rules.ts';
 import { decrypt, prepareCredentials, savedCredentials, type Vault } from './credentials.ts';
 import { normalizeProxy, route, routing } from './routing.ts';
 
@@ -11,7 +11,8 @@ type Plan = NonNullable<ReturnType<typeof routing>>;
 type Setting = chrome.types.ChromeSettingGetResult<chrome.proxy.ProxyConfig>;
 
 async function config(): Promise<Config | undefined> {
-  return (await chrome.storage.local.get<{ config?: Config }>('config')).config;
+  const stored = await chrome.storage.local.get<{ config?: Config }>('config');
+  return stored.config && upgradeExceptions(stored.config);
 }
 
 function permitted(auth: boolean) {
@@ -134,7 +135,7 @@ async function authenticate(d: chrome.webRequest.OnAuthRequiredDetails): Promise
   const { config: c, proxyVault } = await chrome.storage.local.get<{ config?: Config; proxyVault?: Vault }>(
     ['config', 'proxyVault'],
   );
-  const profile = c && route(c, d.url);
+  const profile = c && route(upgradeExceptions(c), d.url);
   const p = profile?.proxy;
   if (!p || !profile || !c || p.host !== d.challenger.host || p.port !== d.challenger.port) return {};
   const plan = routing(c);

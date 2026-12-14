@@ -69,7 +69,11 @@ test('geolocation options and serialization match Chromium without exposing prot
       'bypass.localhost': { enabled: true, profileId: 'point' },
       'noise.localhost': { enabled: true, profileId: 'low' },
     };
-    config.lists.except['bypass.localhost'] = true;
+    config.lists.except = {
+      'bypass.localhost': { enabled: true, native: true },
+      'fixed.localhost': { enabled: true },
+      'noise.localhost': { enabled: true },
+    };
     const result = await chrome.runtime.sendMessage({ action: 'save', config });
     if (result.error) throw Error(result.error);
   }, fixed);

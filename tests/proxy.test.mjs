@@ -27,7 +27,8 @@ test('mandatory PAC routes by destination, respects both coverage modes and neve
     'ads.shop.test': { profileId: 'real', enabled: true },
     'cdn.shop.test': { profileId: 'low', enabled: false },
   };
-  c.lists.except['skip.test'] = true;
+  c.lists.except = { '*.test': { enabled: true }, '*.shop.test': { enabled: true },
+    'ads.shop.test': { enabled: true }, 'skip.test': { enabled: true, native: true } };
   const { data } = routing(c);
   assert.doesNotMatch(data, /hidden|secret/);
   const pac = runInNewContext(data + '; FindProxyForURL');
@@ -54,6 +55,7 @@ test('permission denial, opaque prior routes and conflicting controllers prevent
   const c = initialConfig();
   c.profiles[1].proxy = proxy;
   c.rules['site.test'] = { profileId: 'low', enabled: true };
+  c.lists.except['site.test'] = { enabled: true };
   let allowed = false;
   let levelOfControl = 'controllable_by_this_extension';
   const writes = [];
@@ -87,6 +89,7 @@ test('webRequest alone registers error handling, extra permission enables scoped
   const c = initialConfig();
   c.profiles[1].proxy = { ...proxy, hasCredentials: true };
   c.rules['site.test'] = { profileId: 'low', enabled: true };
+  c.lists.except['site.test'] = { enabled: true };
   let allowed = false;
   const event = () => ({
     addListener(fn) { this.fn = fn; },

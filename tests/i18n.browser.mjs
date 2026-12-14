@@ -28,6 +28,7 @@ test('bundled settings and popup share an interface language independent of site
       languages: ['de-DE'], locale: 'de-DE', address: 'Example Road 42',
     });
     config.rules['demo.test'] = { profileId: 'custom', enabled: true };
+    config.lists.except['demo.test'] = { enabled: true };
     const response = await chrome.runtime.sendMessage({ action: 'save', config });
     if (response.error) throw new Error(response.error);
     return response.value;

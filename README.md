@@ -25,6 +25,8 @@ Give a weather site a fixed location in Warsaw, share an approximate position wi
 
 To update, replace the files in the same folder and reload the existing extension. Removing it can erase your local profiles and rules.
 
+Upgrading from 0.1.0 keeps explicit bypasses as **No overrides**. In the first mode, an unchecked entry with an active profile assignment becomes a checked exception so it continues using that profile. Review the list after upgrading.
+
 ## Choose a location
 
 Location Switcher starts with **Real** as the default. Open **Settings → Profiles** from the toolbar to change the default or create a named location. The interface language selector switches between English, Russian and automatic detection without changing what sites see.
@@ -41,11 +43,14 @@ The **Real** preview shows your device position and the accuracy reported by Chr
 
 ## Apply a profile to a site
 
-Open the toolbar popup to switch coverage on or off for the current site and choose its profile. Reload the page after changing its settings.
+Open the toolbar popup to toggle the current site's rule and choose its profile. Reload the page after changing its settings.
 
 Expand **What the site sees** to read the page's languages, number format locale and time zone. The popup also shows the location and proxy configured for that site. It does not request coordinates or check your IP.
 
-Under **Sites**, choose whether to apply profiles everywhere except checked sites or only on checked sites. Each mode keeps its own list. Both share the same profile assignments. A site outside coverage keeps its browser settings and network route.
+Under **Sites**, each mode keeps a separate list. Adding a site checks its rule immediately. Both lists share the saved profile assignments.
+
+- **Everywhere except checked sites** applies the named default profile. A checked exception uses its selected profile or **No overrides**. Unchecking the exception restores the default without deleting the selection.
+- **Only on checked sites** applies a matching profile or the default to checked sites. Unchecked and unlisted sites keep browser settings and their original network route.
 
 | Rule | Matches |
 | --- | --- |
@@ -55,7 +60,7 @@ Under **Sites**, choose whether to apply profiles everywhere except checked site
 
 An exact match wins. For a `www` host, the domain without that prefix comes next. Then the most specific wildcard wins. If no assignment matches, Location Switcher uses the default profile. Enter `www.example.com` explicitly to override the parent. Pasting a web URL when adding a site strips the leading `www.`. Search for a hostname to see which rule wins, or enter `com` to find the zone alone.
 
-Unchecking an entry keeps an explicit exception to broader list rules. **Remove from list** restores list inheritance and keeps the assignment. Choose **Inherit** in the Sites profile selector to clear the assignment separately. In the popup, the first option names the inherited profile and its source.
+Unchecking an entry takes precedence over broader list rules. **Remove from list** restores list inheritance and keeps the assignment. Open the profile's site list to clear its assignment separately.
 
 ## Privacy and limits
 

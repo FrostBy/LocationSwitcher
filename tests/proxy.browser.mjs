@@ -106,6 +106,7 @@ test('isolated MV3 HTTP and HTTPS proxies, authentication, mode switch, cold res
   c.profiles[2].proxy = { scheme: 'https', host: '127.0.0.1', port: other };
   c.rules['one.test'] = { profileId: 'low', enabled: true };
   c.rules['two.test'] = { profileId: 'medium', enabled: true };
+  c.lists.except = { 'one.test': { enabled: true }, 'two.test': { enabled: true } };
   await worker.evaluate(c => self.save(c), c);
   const stored = await worker.evaluate(() => chrome.storage.local.get(null));
   assert.doesNotMatch(JSON.stringify(stored), /fakeuser|fakepassword/);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   assign, conflicts, deleteProfile, initialConfig, normalizeKey, resolve, searchKeys,
-  validateConfig, validateProfile,
+  validateConfig, validateProfile, upgradeExceptions,
 } from '../src/rules.ts';
 
 function fixture() {
@@ -76,11 +76,12 @@ test('exact, longest wildcard, zone, default and inheritance after disabling or 
   })) assert.equal(resolve(c, host).profile.id, id, host);
   const host = 'api.maps.google.com';
   c.rules[host].enabled = false;
-  assert.equal(resolve(c, host).profile.id, 'high');
+  assert.equal(resolve(c, host).profile.id, 'real');
   c.rules[host].enabled = true;
   assert.equal(resolve(c, host).profile.id, 'low');
   c = assign(c, [host], 'real', true);
   assert.equal(resolve(c, host).rule, host);
+  delete c.lists.except[host];
   delete c.rules[host];
   assert.equal(resolve(c, host).rule, '*.maps.google.com');
 });
@@ -89,9 +90,9 @@ test('www inherits exact membership and profile independently before wildcards',
   let c = assign(fixture(), ['example.test'], 'Berlin');
   for (const mode of ['only', 'except']) {
     c.mode = mode;
-    c.lists[mode]['example.test'] = true;
+    c.lists[mode]['example.test'] = mode === 'only' ? true : { enabled: true };
     const alias = resolve(c, 'https://WWW.Example.test.:8080/path');
-    assert.equal(alias.covered, mode === 'only');
+    assert.equal(alias.covered, true);
     assert.equal(alias.listKey, 'example.test');
     assert.equal(alias.rule, 'example.test');
     assert.equal(alias.profile.id, 'Berlin');
@@ -100,10 +101,11 @@ test('www inherits exact membership and profile independently before wildcards',
       assert.equal(resolve(c, host).profile.id, 'real');
     }
     assert.deepEqual(Object.keys(c.lists[mode]), ['example.test']);
-    c.lists[mode]['www.example.test'] = false;
+    c.lists[mode]['www.example.test'] = mode === 'only' ? false : { enabled: false };
     assert.equal(resolve(c, 'www.example.test').covered, mode === 'except');
-    assert.equal(resolve(c, 'www.example.test').profile.id, 'Berlin');
-    assert.equal(resolve(c, 'example.test').covered, mode === 'only');
+    assert.equal(resolve(c, 'www.example.test').profile.id, mode === 'only' ? 'Berlin' : 'real');
+    assert.equal(resolve(c, 'example.test').covered, true);
+    delete c.lists[mode]['www.example.test'];
   }
   assert.deepEqual(Object.keys(c.rules), ['example.test']);
   c = assign(c, ['*.example.test'], 'Poland');
@@ -113,6 +115,7 @@ test('www inherits exact membership and profile independently before wildcards',
   assert.equal(resolve(c, 'www.example.test').profile.id, 'London');
   assert.equal(resolve(c, 'example.test').profile.id, 'Berlin');
   c.rules['www.example.test'].enabled = false;
+  delete c.lists.except['www.example.test'];
   assert.equal(resolve(c, 'www.example.test').profile.id, 'Berlin');
 });
 
@@ -123,16 +126,16 @@ test('coverage modes remain independent and bypass retains assignment details', 
   c.mode = 'only';
   assert.deepEqual(covered(), [false, false, false, false]);
   assert.equal(resolve(c, 'google.com').profile.id, 'Berlin');
-  c.lists.except = { 'a.test': true, 'google.com': true };
+  c.lists.except = { 'a.test': { enabled: true }, 'google.com': { enabled: true, native: true } };
   c.lists.only = { 'b.test': true, 'google.com': true };
   assert.deepEqual(covered(), [false, true, false, true]);
   c.lists.only['google.com'] = false;
   assert.equal(resolve(c, 'google.com').covered, false);
   c.mode = 'except';
   assert.deepEqual(covered(), [false, true, true, false]);
-  c.lists.except['a.test'] = false;
+  c.lists.except['a.test'].enabled = false;
   assert.equal(resolve(c, 'a.test').covered, true);
-  c.lists.except['*.test'] = true;
+  c.lists.except['*.test'] = { enabled: true };
   assert.equal(resolve(c, 'a.test').listKey, 'a.test');
   assert.equal(resolve(c, 'a.test').covered, true);
   assert.equal(resolve(c, 'b.test').covered, false);
@@ -142,6 +145,47 @@ test('coverage modes remain independent and bypass retains assignment details', 
   assert.equal(resolve(c, 'b.test').covered, true);
   delete c.lists.only['a.test'];
   assert.equal(resolve(c, 'a.test').covered, true);
+});
+
+test('checked exceptions replace one default, otherwise it wins over shared assignments', () => {
+  let c = fixture();
+  c.defaultId = 'Poland';
+  c = assign(c, ['google.com', '*.test'], 'Berlin');
+  c = assign(c, ['youtube.com'], 'real');
+  c = assign(c, ['example.test'], 'London');
+  c.lists.except['example.test'].enabled = false;
+  const effective = host => resolve(c, host).profile.id;
+  assert.equal(effective('google.com'), 'Berlin');
+  assert.equal(effective('www.google.com'), 'Berlin');
+  assert.equal(effective('youtube.com'), 'real');
+  assert.equal(effective('example.test'), 'Poland');
+  assert.equal(effective('other.net'), 'Poland');
+  c.defaultId = 'Warsaw';
+  assert.equal(effective('example.test'), 'Warsaw');
+  c.lists.except['example.test'].enabled = true;
+  assert.equal(effective('example.test'), 'London');
+  delete c.lists.except['example.test'];
+  assert.equal(effective('example.test'), 'Berlin');
+  delete c.lists.except['*.test'];
+  assert.equal(effective('example.test'), 'Warsaw');
+  c.mode = 'only';
+  assert.equal(resolve(c, 'example.test').covered, false);
+  c.lists.only['example.test'] = true;
+  assert.equal(effective('example.test'), 'London');
+});
+
+test('upgrade 0.1.0 once without activating explicitly bypassed sites', () => {
+  const c = assign(fixture(), ['a.test', 'b.test'], 'Berlin');
+  c.lists = { except: { 'a.test': false, 'b.test': true, 'c.test': false }, only: { 'b.test': true } };
+  const upgraded = upgradeExceptions(c);
+  validateConfig(upgraded);
+  assert.equal(resolve(upgraded, 'a.test').profile.id, 'Berlin');
+  assert.equal(resolve(upgraded, 'a.test').active, true);
+  assert.equal(resolve(upgraded, 'b.test').covered, false);
+  assert.equal(resolve(upgraded, 'c.test').active, false);
+  assert.deepEqual(upgraded.lists.only, { 'b.test': true });
+  upgraded.lists.except['a.test'].enabled = false;
+  assert.deepEqual(upgradeExceptions(structuredClone(upgraded)), upgraded);
 });
 
 test('bulk assignment is atomic, deduplicated and requires confirmation for each changed owner', () => {

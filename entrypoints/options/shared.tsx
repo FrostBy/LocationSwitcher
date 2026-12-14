@@ -128,25 +128,26 @@ export async function setAssignment(config: Config, save: Save, keys: string[], 
   const moves = conflicts(config, keys, id).map(key =>
     `${key}: ${profileName(config, config.rules[key]!.profileId)} → ${profileName(config, id)}`);
   if (moves.length && !confirm(t('Transfer these assignments?', 'Перенести правила в другой профиль?') + '\n\n' + moves.join('\n'))) return false;
-  await save(changeList(assign(config, keys, id, true), keys, config.mode === 'only'));
+  await save(assign(config, keys, id, true));
   return true;
 }
 
-export function changeList(config: Config, keys: string[], enabled?: boolean): Config {
-  const list = { ...config.lists[config.mode] };
+export function changeList(config: Config, keys: string[], enabled?: boolean, native = false): Config {
+  const lists = { except: { ...config.lists.except }, only: { ...config.lists.only } };
   for (const key of keys) {
-    if (enabled === undefined) delete list[key];
-    else list[key] = enabled;
+    if (enabled === undefined) delete lists[config.mode][key];
+    else if (config.mode === 'only') lists.only[key] = enabled;
+    else lists.except[key] = native ? { enabled, native: true } : { ...lists.except[key], enabled };
   }
-  return { ...config, lists: { ...config.lists, [config.mode]: list } };
+  return { ...config, lists };
 }
 
 export function CoverageToggle({ config, pattern, save, run }: {
   config: Config; pattern: string; save: Save; run: Run;
 }) {
-  const label = config.mode === 'only' ? t('Include', 'Включить') : t('Exclude', 'Исключить');
-  const checked = config.lists[config.mode][pattern] ??
-    (!pattern.startsWith('*.') && resolve(config, pattern).covered === (config.mode === 'only'));
+  const label = config.mode === 'only' ? t('Include', 'Включить') : t('Enable exception', 'Включить исключение');
+  const saved = config.mode === 'only' ? config.lists.only[pattern] : config.lists.except[pattern]?.enabled;
+  const checked = saved ?? (!pattern.startsWith('*.') && resolve(config, pattern).active);
   return <label class="check" title={`${label} ${pattern}`}>
     <input type="checkbox" aria-label={`${label} ${pattern}`}
       checked={checked}
@@ -162,7 +163,7 @@ export function Effective({ config, host }: { config: Config; host: string }) {
     <strong>{covered ? profileLabel(profile) : t('Native browser settings', 'Настройки браузера')}</strong>
     <span>{covered ? t('Covered', 'Профиль действует') : t('Bypassed', 'Без подмены')}
       {listKey && listKey !== host && ` · ${listKey}`}</span>
-    <span>{covered ? source : t('Saved', 'Сохранён') + ' · ' + profileLabel(profile)}
+    <span>{covered ? source : config.mode === 'only' ? t('Saved', 'Сохранён') + ' · ' + profileLabel(profile) : ''}
       {!covered && rule && rule !== host && ` (${rule})`}</span>
   </div>;
 }

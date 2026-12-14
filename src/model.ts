@@ -31,6 +31,9 @@ export interface Config {
   profiles: Profile[];
   defaultId: string;
   mode: 'except' | 'only';
-  lists: { except: Record<string, boolean>; only: Record<string, boolean> };
+  lists: {
+    except: Record<string, { enabled: boolean; native?: boolean }>;
+    only: Record<string, boolean>;
+  };
   rules: Record<string, { profileId: string; enabled: boolean }>;
 }

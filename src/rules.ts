@@ -48,6 +48,18 @@ export function validateProfile(p: Profile): void {
   }
 }
 
+// 0.1.0 stored true for native bypass and false when applying a site profile.
+// Only upgrade the copy returned by storage. New entries are never booleans.
+export function upgradeExceptions(c: Config): Config {
+  for (const [key, value] of Object.entries(c?.lists?.except ?? {})) {
+    if (typeof value !== 'boolean') continue;
+    c.lists.except[key] = value
+      ? { enabled: true, native: true }
+      : { enabled: c.rules?.[key]?.enabled === true };
+  }
+  return c;
+}
+
 export function validateConfig(c: Config): void {
   if (c.mode !== 'only' && c.mode !== 'except') throw new Error('Invalid coverage mode.');
   const ids = new Set<string>();
@@ -65,8 +77,13 @@ export function validateConfig(c: Config): void {
       if (normalizeKey(key) !== key) throw new Error('Non-canonical site key.');
     }
   }
-  for (const enabled of [...Object.values(c.lists.only), ...Object.values(c.lists.except)]) {
+  for (const enabled of Object.values(c.lists.only)) {
     if (typeof enabled !== 'boolean') throw new Error('Invalid coverage state.');
+  }
+  for (const entry of Object.values(c.lists.except)) {
+    if (typeof entry?.enabled !== 'boolean' || (entry.native !== undefined && typeof entry.native !== 'boolean')) {
+      throw new Error('Invalid coverage state.');
+    }
   }
   for (const rule of Object.values(c.rules)) {
     if (!ids.has(rule.profileId) || typeof rule.enabled !== 'boolean') throw new Error('Invalid assignment.');
@@ -107,7 +124,7 @@ function hasWwwAlias(key: string) {
 
 export function activeKeys(c: Config) {
   const keys = new Set([
-    ...Object.keys(c.rules).filter(key => c.rules[key]!.enabled),
+    ...Object.keys(c.rules).filter(key => c.mode === 'only' && c.rules[key]!.enabled),
     ...Object.keys(c.lists[c.mode]),
   ]);
   // Chrome and PAC must partition the same hosts as resolve(), without persisting aliases.
@@ -118,7 +135,7 @@ export function activeKeys(c: Config) {
 }
 
 export function resolve(c: Config, host: string): {
-  covered: boolean; profile: Profile; rule?: string; listKey?: string;
+  covered: boolean; profile: Profile; rule?: string; listKey?: string; active: boolean;
 } {
   const exact = hostname(/^https?:\/\//i.test(host) ? new URL(host).hostname : host);
   const candidates = [exact];
@@ -130,12 +147,22 @@ export function resolve(c: Config, host: string): {
   }
   const list = c.lists[c.mode];
   const listKey = candidates.find(key => Object.hasOwn(list, key));
-  const rule = candidates.find(key => c.rules[key]?.enabled);
+  const exception = c.mode === 'except' && listKey ? c.lists.except[listKey] : undefined;
+  const active = c.mode === 'only' ? !!listKey && c.lists.only[listKey] === true : !!exception?.enabled;
+  let rule: string | undefined;
+  let covered = true;
+  if (c.mode === 'only') {
+    rule = candidates.find(key => c.rules[key]?.enabled);
+    covered = active;
+  } else if (active && listKey) {
+    const assigned = c.rules[listKey];
+    if (exception?.native || !assigned) covered = false;
+    else if (assigned.enabled) rule = listKey;
+  }
   const id = rule ? c.rules[rule]!.profileId : c.defaultId;
   const profile = c.profiles.find(p => p.id === id);
   if (!profile) throw new Error('Missing assigned profile.');
-  const included = listKey !== undefined && list[listKey] === true;
-  return { covered: (c.mode === 'only') === included, profile, rule, listKey };
+  return { covered, profile, rule, listKey, active };
 }
 
 export function searchKeys(keys: string[], query: string): string[] {
@@ -172,13 +199,16 @@ export function conflicts(c: Config, keys: string[], profileId: string): string[
 export function assign(c: Config, keys: string[], profileId: string, confirmed = false): Config {
   if (!c.profiles.some(p => p.id === profileId)) throw new Error('Unknown profile.');
   const rules = { ...c.rules };
+  const lists = { except: { ...c.lists.except }, only: { ...c.lists.only } };
   for (const key of keys.map(normalizeKey)) {
     if (!confirmed && rules[key] && rules[key].profileId !== profileId) {
       throw new Error('Confirm transfer of ' + key + '.');
     }
     rules[key] = { profileId, enabled: true };
+    if (c.mode === 'only') lists.only[key] = true;
+    else lists.except[key] = { enabled: true };
   }
-  return { ...c, rules };
+  return { ...c, rules, lists };
 }
 
 export function deleteProfile(c: Config, id: string): Config {

@@ -46,7 +46,9 @@ test('regional partitions preserve zone, parent and child precedence across both
   c = assign(c, ['google.com', '*.maps.google.com', 'x.google.com'], 'high');
   c = assign(c, ['api.maps.google.com', 'bücher.test'], 'real');
   c.rules['maps.example.co.uk'].enabled = false;
-  c.lists.except = { 'news.google.com': true, '*.private.co.uk': true, 'google.com': false };
+  c.lists.except['news.google.com'] = { enabled: true, native: true };
+  c.lists.except['*.private.co.uk'] = { enabled: true, native: true };
+  c.lists.except['google.com'] = { enabled: false };
   c.lists.only = { '*.google.com': true, 'google.com': false, 'news.google.com': false, 'example.co.uk': true };
   const hosts = [
     'com', 'x.com', 'google.com', 'notgoogle.com', 'google.com.example.org', 'x.google.com',

@@ -36,7 +36,8 @@ h2 { font-size: 19px; font-weight: 600; }
 .empty { padding: 22px 0; color: var(--muted); }
 .sites header { justify-content: space-between; gap: 18px; }
 .sites header .grow { min-width: min(100%, 240px); }
-.mode { display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; margin: 12px 0 24px; color: var(--muted); }
+.mode { display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; margin: 12px 0 24px; color: var(--muted); overflow-wrap: anywhere; }
+.mode strong { color: var(--text); }
 .mode select { border: 0; background: transparent; padding: 4px 0; font-weight: 600; color: var(--accent); }
 .search { position: relative; max-width: 100%; }
 .search svg { position: absolute; top: 12px; left: 13px; color: var(--muted); pointer-events: none; }

@@ -69,7 +69,10 @@ test('Paranoid mode is opt-in per profile and scoped to dedicated workers', { ti
       'one.localhost': { enabled: true, profileId: 'low' },
       '*.one.localhost': { enabled: true, profileId: 'medium' },
     };
-    config.lists.except['skip.one.localhost'] = true;
+    config.lists.except = {
+      'one.localhost': { enabled: true }, '*.one.localhost': { enabled: true },
+      'skip.one.localhost': { enabled: true, native: true },
+    };
     const result = await chrome.runtime.sendMessage({ action: 'save', config });
     if (result.error) throw Error(result.error);
   });

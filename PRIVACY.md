@@ -1,6 +1,6 @@
 # Location Switcher privacy and permissions
 
-Version 0.1.0
+Version 0.1.1
 
 Location Switcher has no account system, analytics endpoint or hosted sync service. Your profiles and site rules stay in your Chrome profile. Websites, map services and a proxy you configure can receive information as described below.
 
